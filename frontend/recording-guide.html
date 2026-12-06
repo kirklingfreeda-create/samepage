@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SamePage · 新手引导</title>
+    <link rel="stylesheet" href="/styles/recording-guide.css">
+    <script defer src="/services/recording-guide.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="product"><span class="logo" aria-hidden="true">S</span><span>SamePage<span class="product-dot">.</span><small>阅读书友</small></span></div>
+      <div class="top-actions">
+        <button type="button" class="quiet" data-action="reset">从头开始</button>
+        <button type="button" class="quiet screen-button" data-action="fullscreen">全屏录制</button>
+      </div>
+    </header>
+    <main class="guide-shell">
+      <div class="intro">
+        <div><span class="eyebrow">新手引导</span><h1>从读到记<span>。</span></h1></div>
+        <p>在一篇文章里，从划下一句喜欢的话<br class="desktop-break">到留下一篇属于自己的日记。</p>
+      </div>
+      <nav class="chapters" id="chapters" aria-label="引导步骤"></nav>
+      <div class="stage" id="stage"></div>
+      <footer class="guide-dock">
+        <div class="cue" id="cue" aria-live="polite"></div>
+        <div class="controls" aria-label="流程控制">
+          <button type="button" class="secondary" data-action="previous">上一步</button>
+          <button type="button" class="primary next" data-action="next">下一步</button>
+        </div>
+      </footer>
+      <div class="guide-note"><span>演示数据 · 操作只在本页生效</span><span class="keyboard-note">使用 <kbd>←</kbd> <kbd>→</kbd> 切换步骤</span></div>
+    </main>
+    <dialog id="detail" class="detail" aria-labelledby="detail-title">
+      <div class="detail-head"><h2 id="detail-title">原始阅读对话</h2><form method="dialog"><button class="quiet" aria-label="关闭预览">关闭</button></form></div>
+      <div id="detail-body" class="detail-body"></div>
+    </dialog>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </body>
+</html>

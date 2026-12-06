@@ -269,12 +269,37 @@ a.col-link:hover .col-title{color:var(--blue)}
   .top-right .tool[data-demo="私信"]{display:none}
   .brand svg{width:56px;height:26px}
 }
+/* The demo keeps its own articles while using a wider, centered reading layout. */
+.recommend{margin-top:0;border-top:0;padding-top:4px}
+.rail-card{box-shadow:none;border-color:var(--line)}
+.nav a:nth-child(2){color:var(--blue);font-weight:650;box-shadow:inset 0 -2px var(--blue)}
+body:has(.recommend) .sp-tour-target{box-shadow:0 0 0 5px rgba(43,131,255,.13)!important}
+@media(min-width:961px){
+  .rail,.rail-card{width:clamp(132px,10.4vw,176px)}
+  .rail-card{align-items:stretch;padding:14px 10px;border-radius:16px;gap:8px}
+  .rail-item,.rail-add{width:100%;justify-content:flex-start;padding:0 10px;gap:12px}
+  .rail-item::after,.rail-add::after{content:attr(title);white-space:nowrap;font-size:13px}
+  .rail-add{justify-content:center;border-radius:999px}
+  .rail-sep{width:100%;margin:4px 0}
+}
+@media(min-width:1100px){
+  .content{padding-left:clamp(26px,4vw,65px);gap:clamp(24px,4vw,64px)}
+  .col-main{width:704px;flex:0 1 704px}
+  .col-side{width:clamp(250px,19vw,320px)}
+  .rank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1450px){
+  .shell,.topbar{padding-left:2vw}
+  .content{padding-left:12.2vw;padding-right:4vw;gap:7vw}
+  .nav{margin-left:max(34px,calc(22.7vw - 64px))}
+  .search{width:clamp(320px,29vw,490px);margin-left:45px}
+}
 </style>
 <link rel="stylesheet" href="styles/samepage-panel.css">
 <link rel="stylesheet" href="styles/samepage-guide.css">
 </head>
 <body>
-<div class="samepage-shelf-banner">这是静态演示书架。关注、热榜、消息和评论不是真实功能。打开文章后，书友和随记记在本机。完整引导从「即聊即记」开始，再衔接到书友空间。<a href="/?tour=1">开始完整引导</a> · <a href="/library">我的阅读空间</a></div>
+<div class="samepage-shelf-banner">这是静态演示书架。打开文章后，可以使用真实的书友浮窗，随记保存在本机。<a href="/?tour=1">开始完整引导</a> · <a href="/?tour=1&amp;record=1">录屏引导</a> · <a href="/library">我的阅读空间</a></div>
 
 <!-- ===== 顶部导航 ===== -->
 <header class="topbar">
@@ -360,161 +385,6 @@ a.col-link:hover .col-title{color:var(--blue)}
     <div class="col-main">
 
       <!-- 热门专栏榜 -->
-      <section class="hot">
-        <div class="sec-head">
-          <h2>热门专栏榜</h2>
-          <span class="sec-sub">汇聚全站优质榜单</span>
-        </div>
-
-        <div class="rank-grid" id="rankGrid">
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="汪汪吐槽">
-              <img class="rank-ava" src="assets/rank-01.jpg" alt="汪汪吐槽">
-              <div class="rank-body">
-                <p class="rank-title">汪汪吐槽</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-01.jpg" alt="阿汪"><span>阿汪</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">法律职业资格证持证人</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon r1">1</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="AI 跨平台之家">
-              <img class="rank-ava" src="assets/rank-02.jpg" alt="AI 跨平台之家">
-              <div class="rank-body">
-                <p class="rank-title">AI 跨平台之家</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-02.jpg" alt="恋猫"><span>恋猫</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">开源项目《GSYVideoPlayer》 作者</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon r2">2</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="量化藏经阁">
-              <img class="rank-ava" src="assets/rank-03.jpg" alt="量化藏经阁">
-              <div class="rank-body">
-                <p class="rank-title">量化藏经阁</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-03.jpg" alt="quantkoala"><span>quantkoala</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-brown.png" alt=""><span class="topic">新知答主</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon r3">3</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="财商、职商和逻辑">
-              <img class="rank-ava" src="assets/rank-04.jpg" alt="财商、职商和逻辑">
-              <div class="rank-body">
-                <p class="rank-title">财商、职商和逻辑</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-04.jpg" alt="大成老师"><span>大成老师</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-orange.png" alt=""><span class="topic">知势榜职场领域影响力榜上榜答主</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon r4">4</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="养育、教育和培育">
-              <img class="rank-ava" src="assets/rank-05.jpg" alt="养育、教育和培育">
-              <div class="rank-body">
-                <p class="rank-title">养育、教育和培育</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-05.jpg" alt="蓝鳍露娅"><span>蓝鳍露娅</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">公共营养师资格证持证人</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon">5</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="那些你不知道的育儿秘密">
-              <img class="rank-ava" src="assets/rank-06.jpg" alt="那些你不知道的育儿秘密">
-              <div class="rank-body">
-                <p class="rank-title">那些你不知道的育儿秘密</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-06.jpg" alt="角落"><span>角落</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">进出口贸易行业 从业人员</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon">6</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="纪闻辑校">
-              <img class="rank-ava" src="assets/rank-07.jpg" alt="纪闻辑校">
-              <div class="rank-body">
-                <p class="rank-title">纪闻辑校</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-07.jpg" alt="鞭临天下"><span>鞭临天下</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-brown.png" alt=""><span class="topic">文学话题下的优秀答主</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon">7</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="美食大分享">
-              <img class="rank-ava" src="assets/rank-08.jpg" alt="美食大分享">
-              <div class="rank-body">
-                <p class="rank-title">美食大分享</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-08.jpg" alt="席青墨"><span>席青墨</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon">8</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="《少康日记》">
-              <img class="rank-ava" src="assets/rank-09.jpg" alt="《少康日记》">
-              <div class="rank-body">
-                <p class="rank-title">《少康日记》</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-09.jpg" alt="我是少康"><span>我是少康</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon">9</span>
-          </div>
-
-          <div class="rank-card">
-            <a class="rank-link" href="#" data-demo="经济与商业解码">
-              <img class="rank-ava" src="assets/rank-10.jpg" alt="经济与商业解码">
-              <div class="rank-body">
-                <p class="rank-title">经济与商业解码</p>
-                <div class="rank-meta">
-                  <img class="sm-ava" src="assets/rank-au-10.jpg" alt="古都闲云"><span>古都闲云</span>
-                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-brown.png" alt=""><span class="topic">新知答主</span>
-                </div>
-              </div>
-            </a>
-            <span class="ribbon">10</span>
-          </div>
-        </div>
-
-        <div class="more-wrap">
-          <button class="more-btn" id="moreBtn">
-            更多
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
-          </button>
-        </div>
-      </section>
-
-      <!-- 推荐专栏 -->
       <section class="recommend">
         <h2>推荐专栏</h2>
         <div id="feed">
@@ -756,6 +626,163 @@ a.col-link:hover .col-title{color:var(--blue)}
 
         </div>
       </section>
+
+      <section class="hot">
+        <div class="sec-head">
+          <h2>热门专栏榜</h2>
+          <span class="sec-sub">汇聚全站优质榜单</span>
+        </div>
+
+        <div class="rank-grid" id="rankGrid">
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="汪汪吐槽">
+              <img class="rank-ava" src="assets/rank-01.jpg" alt="汪汪吐槽">
+              <div class="rank-body">
+                <p class="rank-title">汪汪吐槽</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-01.jpg" alt="阿汪"><span>阿汪</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">法律职业资格证持证人</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon r1">1</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="AI 跨平台之家">
+              <img class="rank-ava" src="assets/rank-02.jpg" alt="AI 跨平台之家">
+              <div class="rank-body">
+                <p class="rank-title">AI 跨平台之家</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-02.jpg" alt="恋猫"><span>恋猫</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">开源项目《GSYVideoPlayer》 作者</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon r2">2</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="量化藏经阁">
+              <img class="rank-ava" src="assets/rank-03.jpg" alt="量化藏经阁">
+              <div class="rank-body">
+                <p class="rank-title">量化藏经阁</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-03.jpg" alt="quantkoala"><span>quantkoala</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-brown.png" alt=""><span class="topic">新知答主</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon r3">3</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="财商、职商和逻辑">
+              <img class="rank-ava" src="assets/rank-04.jpg" alt="财商、职商和逻辑">
+              <div class="rank-body">
+                <p class="rank-title">财商、职商和逻辑</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-04.jpg" alt="大成老师"><span>大成老师</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-orange.png" alt=""><span class="topic">知势榜职场领域影响力榜上榜答主</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon r4">4</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="养育、教育和培育">
+              <img class="rank-ava" src="assets/rank-05.jpg" alt="养育、教育和培育">
+              <div class="rank-body">
+                <p class="rank-title">养育、教育和培育</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-05.jpg" alt="蓝鳍露娅"><span>蓝鳍露娅</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">公共营养师资格证持证人</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon">5</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="那些你不知道的育儿秘密">
+              <img class="rank-ava" src="assets/rank-06.jpg" alt="那些你不知道的育儿秘密">
+              <div class="rank-body">
+                <p class="rank-title">那些你不知道的育儿秘密</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-06.jpg" alt="角落"><span>角落</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-verify-blue.png" alt=""><span class="topic">进出口贸易行业 从业人员</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon">6</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="纪闻辑校">
+              <img class="rank-ava" src="assets/rank-07.jpg" alt="纪闻辑校">
+              <div class="rank-body">
+                <p class="rank-title">纪闻辑校</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-07.jpg" alt="鞭临天下"><span>鞭临天下</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-brown.png" alt=""><span class="topic">文学话题下的优秀答主</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon">7</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="美食大分享">
+              <img class="rank-ava" src="assets/rank-08.jpg" alt="美食大分享">
+              <div class="rank-body">
+                <p class="rank-title">美食大分享</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-08.jpg" alt="席青墨"><span>席青墨</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon">8</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="《少康日记》">
+              <img class="rank-ava" src="assets/rank-09.jpg" alt="《少康日记》">
+              <div class="rank-body">
+                <p class="rank-title">《少康日记》</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-09.jpg" alt="我是少康"><span>我是少康</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon">9</span>
+          </div>
+
+          <div class="rank-card">
+            <a class="rank-link" href="#" data-demo="经济与商业解码">
+              <img class="rank-ava" src="assets/rank-10.jpg" alt="经济与商业解码">
+              <div class="rank-body">
+                <p class="rank-title">经济与商业解码</p>
+                <div class="rank-meta">
+                  <img class="sm-ava" src="assets/rank-au-10.jpg" alt="古都闲云"><span>古都闲云</span>
+                  <i class="v-sep"></i><img class="topic-ico" src="assets/icon-topic-brown.png" alt=""><span class="topic">新知答主</span>
+                </div>
+              </div>
+            </a>
+            <span class="ribbon">10</span>
+          </div>
+        </div>
+
+        <div class="more-wrap">
+          <button class="more-btn" id="moreBtn">
+            更多
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- 推荐专栏 -->
+
 
     </div>
 

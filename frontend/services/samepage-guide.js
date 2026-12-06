@@ -1,4 +1,5 @@
 (() => {
+  if (window.self !== window.top && new URLSearchParams(location.search).get('sourcePreview') === '1') return;
   const columnPage = !!document.querySelector('.recommend');
   const articlePage = !!document.querySelector('.post-title');
   if (!columnPage && !articlePage) return;
@@ -26,7 +27,8 @@
   const STATE_KEY = 'samepage-full-tour-v1';
   const COMPLETE_KEY = 'samepage-full-tour-complete-v1';
   const DISMISS_KEY = 'samepage-full-tour-dismissed-v1';
-  const force = new URLSearchParams(location.search).get('tour') === '1';
+  const params = new URLSearchParams(location.search);
+  const force = params.get('tour') === '1';
   const stepsTotal = 13;
   const readState = () => {
     try { return JSON.parse(sessionStorage.getItem(STATE_KEY) || 'null'); } catch { return null; }
@@ -41,6 +43,8 @@
   if (force) {
     try { localStorage.removeItem(COMPLETE_KEY); localStorage.removeItem(DISMISS_KEY); } catch { /* Ignore disabled storage. */ }
     clearState();
+    params.delete('tour');
+    history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
   }
   let state = readState();
   if (!state?.active) {
@@ -50,10 +54,11 @@
       launcher.hidden = false;
       return;
     }
-    state = { active: true, step: columnPage ? 0 : 1, sub: 0 };
+    state = { active: true, step: columnPage ? 0 : 1, sub: 0, recording: params.get('record') === '1' };
     writeState();
   }
   launcher.hidden = true;
+  document.body.classList.toggle('sp-tour-recording', !!state.recording);
 
   const card = document.createElement('aside');
   card.className = 'sp-tour-card';
@@ -76,7 +81,11 @@
   endButton.type = 'button';
   endButton.className = 'sp-tour-end';
   endButton.textContent = '结束引导';
-  actions.append(skipButton, endButton);
+  const exampleButton = document.createElement('button');
+  exampleButton.type = 'button';
+  exampleButton.className = 'sp-tour-example';
+  exampleButton.textContent = '填入示例';
+  actions.append(exampleButton, skipButton, endButton);
   card.append(progress, title, copy, actions);
   const cursor = document.createElement('span');
   cursor.className = 'sp-tour-cursor';
@@ -90,6 +99,8 @@
   let intervalId = 0;
   let bodyObserver = null;
   let errorMessage = '';
+  let renderFrame = 0;
+  const chatInput = () => document.querySelector('#samepage-panel.sp-open .sp-compose textarea');
 
   const copyForStep = () => {
     const step = state.step;
@@ -98,10 +109,12 @@
     if (step === 1) {
       return columnPage
         ? ['先打开一篇文章', '点击任一文章标题进入详情页，再选中一句正文。']
-        : ['标出一句原文', '拖选一句让你停下来的话，再点旁边的「高亮并记下」。原文会涂黄，并记入本次随记。'];
+        : document.querySelector('.sp-mark-selection:not([hidden])')
+          ? ['高亮并记下', '点选区旁的「高亮并记下」。随记保存成功后，继续在书友浮窗聊聊这句话。']
+          : ['标出一句原文', '拖选一句正文，再点「高亮并记下」。这条原文会和当前文章一起留在浏览库。'];
     }
     if (step === 2) return ['展开书友面板', '点击右下角的圆形书友按钮。悬停时它会展开名称。'];
-    if (step === 3) return ['和书友聊一句', '输入一段感受或一个问题并发送，看看书友如何回应。'];
+    if (step === 3) return ['和书友聊一句', errorMessage || '看一眼输入框上方携带的原文，写下一句感受并发送，也可以填入示例。'];
     if (step === 4) return ['保存自己的话', '点击你刚才那条消息下面的“记下来”，将原话存入这篇文章的随记。'];
     if (step === 5) return ['保存书友的回复', '书友说的话也可以留存。点击这条回复下方的“记下来”。'];
     if (step === 6) {
@@ -152,9 +165,9 @@
     const step = state.step;
     const sub = state.sub || 0;
     if (step === 0) return document.querySelector('.art-title');
-    if (step === 1) return document.querySelector('.post-body p') || document.querySelector('.post-body') || document.querySelector('.art-title');
+    if (step === 1) return document.querySelector('.sp-mark-selection:not([hidden])') || document.querySelector('.post-body p, .art-title');
     if (step === 2) return document.querySelector('.sp-mobile-launcher');
-    if (step === 3) return document.querySelector('#samepage-panel.sp-open .sp-compose textarea');
+    if (step === 3) return chatInput() || document.querySelector('.sp-mobile-launcher');
     if (step === 4) return [...document.querySelectorAll('#samepage-panel .sp-msg.user .sp-note-action')].find((node) => !node.disabled) || document.querySelector('#samepage-panel .sp-msg.user .sp-note-action');
     if (step === 5) {
       const rows = [...document.querySelectorAll('#samepage-panel .sp-msg.assistant')];
@@ -203,31 +216,36 @@
   const isVisible = (node) => !!node && node.isConnected && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden' && !node.closest('[hidden]');
   const place = () => {
     if (!card.isConnected) return;
-    currentTarget?.classList.remove('sp-tour-target');
+    const previousTarget = currentTarget;
     currentTarget = queryTarget();
+    if (currentTarget !== previousTarget) previousTarget?.classList.remove('sp-tour-target');
     const openPanel = document.querySelector('#samepage-panel.sp-open');
     card.classList.toggle('sp-tour-panel-safe', !!openPanel);
     const [heading, message] = copyForStep();
     const isComplete = state.step >= stepsTotal;
     card.dataset.step = String(state.step);
     card.dataset.sub = String(state.sub || 0);
-    progress.textContent = isComplete ? '体验完成' : `第 ${state.step + 1} 步 / ${stepsTotal}`;
-    title.textContent = heading;
-    copy.textContent = message;
+    const progressLabel = isComplete ? '阅读现场 · 已完成' : `阅读现场 · ${state.step + 1} / ${stepsTotal}`;
+    if (progress.textContent !== progressLabel) progress.textContent = progressLabel;
+    if (title.textContent !== heading) title.textContent = heading;
+    if (copy.textContent !== message) copy.textContent = message;
+    exampleButton.hidden = !(state.step === 3 && chatInput() || state.step === 6 && (state.sub || 0) === 0);
     skipButton.hidden = false;
     if (isComplete) {
       skipButton.textContent = '稍后再说';
       endButton.textContent = '进入书友空间';
     } else if (state.step === 12) {
-      skipButton.textContent = '跳过并进入空间';
-      endButton.textContent = '结束引导';
+      skipButton.textContent = '结束引导';
+      endButton.textContent = '进入书友空间';
     } else {
       skipButton.textContent = '跳过本项';
       endButton.textContent = '结束引导';
     }
 
     if (isVisible(currentTarget)) {
-      currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+      if (currentTarget !== previousTarget && !document.activeElement?.matches('input, textarea, [contenteditable="true"]')) {
+        currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      }
       currentTarget.classList.add('sp-tour-target');
       const rect = currentTarget.getBoundingClientRect();
       cursor.hidden = false;
@@ -254,9 +272,6 @@
       safeCandidates.sort((a, b) => overlapArea(a) - overlapArea(b));
       card.style.left = `${safeCandidates[0][0]}px`;
       card.style.top = `${safeCandidates[0][1]}px`;
-      if ((state.step === 3 || state.step === 6) && (currentTarget instanceof HTMLInputElement || currentTarget instanceof HTMLTextAreaElement)) {
-        currentTarget.focus({ preventScroll: true });
-      }
     } else {
       cursor.hidden = true;
       card.classList.add('sp-tour-centered');
@@ -287,10 +302,12 @@
       card.style.top = `${candidates[0][1]}px`;
       card.classList.add('sp-tour-panel-safe');
     }
-    if (state.step < stepsTotal) writeState();
   };
 
-  const render = () => requestAnimationFrame(place);
+  const render = () => {
+    if (renderFrame || !card.isConnected) return;
+    renderFrame = requestAnimationFrame(() => { renderFrame = 0; place(); });
+  };
   const advance = () => {
     errorMessage = '';
     state.step += 1;
@@ -312,12 +329,15 @@
       sessionStorage.setItem(SPACE_PENDING_KEY, '1');
     } catch { /* Navigation still opens the reading space. */ }
     clearState();
-    location.href = '/library?spaceTour=1';
+    location.href = `/library?spaceTour=1${state.recording ? '&record=1' : ''}`;
   };
   const finish = (dismissOnly = true) => {
     try {
       if (dismissOnly) localStorage.setItem(DISMISS_KEY, '1');
     } catch { /* Ignore disabled storage. */ }
+    state.active = false;
+    state.step = -1;
+    document.body.classList.remove('sp-tour-recording');
     clearState();
     currentTarget?.classList.remove('sp-tour-target');
     if (intervalId) clearInterval(intervalId);
@@ -336,7 +356,7 @@
 
   skipButton.addEventListener('click', () => {
     if (state.step >= stepsTotal) { finish(true); return; }
-    if (state.step === 12) { goSpaceTour(true); return; }
+    if (state.step === 12) { finish(true); return; }
     if (columnPage && state.step === 0) {
       state.step = 1;
       writeState(); render();
@@ -345,12 +365,19 @@
     advance();
   });
   endButton.addEventListener('click', () => {
-    if (state.step >= stepsTotal) { goSpaceTour(true); return; }
+    if (state.step >= 12) { goSpaceTour(true); return; }
     finish(true);
+  });
+  exampleButton.addEventListener('click', () => {
+    const input = state.step === 3 ? chatInput() : document.querySelector('#searchInput');
+    if (!input || input.disabled) return;
+    if (!input.value.trim()) input.value = state.step === 3 ? '这段让我想到，为什么有时连休息也会有压力？' : '阅读与休息';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus({ preventScroll: true });
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && card.isConnected) finish();
+    if (event.key === 'Escape' && card.isConnected && card.contains(document.activeElement)) finish();
   });
   document.addEventListener('click', (event) => {
     if (columnPage && event.target.closest('a.art') && (state.step === 0 || state.step === 1)) {
@@ -365,14 +392,12 @@
     }
   }, true);
   document.addEventListener('selectionchange', () => {
-    if (state.step !== 1 || !articlePage) return;
-    const selection = getSelection();
-    if (selection?.toString().trim() && document.querySelector('.post-body')?.contains(selection.anchorNode)) advance();
+    if (state.step === 1 && articlePage) render();
   });
 
   document.addEventListener('samepage:panel-toggle', (event) => {
     if (state.step === 2 && event.detail.open) advance();
-    else if (state.step === 7) render();
+    else if (state.step === 3 || state.step === 7) render();
     else if (state.step === 11 && state.sub === 1 && !event.detail.open) { state.sub = 2; writeState(); render(); }
     else if (state.step === 11 && state.sub === 2 && event.detail.open) {
       setTimeout(() => {
@@ -389,12 +414,21 @@
       else advance();
     }
   });
+  document.addEventListener('samepage:chat-error', (event) => {
+    if (state.step === 3) { errorMessage = event.detail.message || '消息暂时没发成功，可重试或跳过本项。'; render(); }
+  });
   document.addEventListener('samepage:note-saved', (event) => {
-    if (state.step === 4 && event.detail.role === 'user') advance();
+    if (state.step === 1 && event.detail.role === 'highlight') {
+      if (document.querySelector('#samepage-panel.sp-open')) state.step = 2;
+      advance();
+    } else if (state.step === 4 && event.detail.role === 'user') advance();
     else if (state.step === 5 && event.detail.role === 'assistant') advance();
   });
-  document.addEventListener('samepage:search-results', () => {
-    if (state.step === 6 && state.sub === 0) { state.sub = 1; writeState(); render(); }
+  document.addEventListener('samepage:search-results', (event) => {
+    if (state.step !== 6 || state.sub !== 0) return;
+    errorMessage = event.detail.count ? '' : '这次没有匹配结果。换个关键词再搜一次，或跳过本项。';
+    if (event.detail.count) state.sub = 1;
+    writeState(); render();
   });
   document.addEventListener('samepage:search-error', (event) => {
     if (state.step === 6) { errorMessage = event.detail.message; render(); }
@@ -415,6 +449,7 @@
     if (state.step === 8 && event.detail.count > 0) render();
   });
   document.addEventListener('samepage:journal-loaded', render);
+  document.addEventListener('samepage:journal-draft-ready', render);
   document.addEventListener('samepage:journal-generated', () => { if (state.step === 8) advance(); });
   document.addEventListener('samepage:journal-editor-opened', () => {
     if (state.step === 9 && state.sub === 0) { state.sub = 1; writeState(); render(); }
@@ -459,8 +494,9 @@
   };
   window.addEventListener('resize', render, { passive: true });
   window.addEventListener('scroll', render, { passive: true });
-  bodyObserver = new MutationObserver(() => {
+  bodyObserver = new MutationObserver((changes) => {
     if (state.step === 11 && state.sub === 0) watchPanelSize();
+    if (changes.some(({target}) => !card.contains(target) && target !== cursor)) render();
   });
   bodyObserver.observe(document.body, { childList: true, subtree: true });
   intervalId = setInterval(() => {

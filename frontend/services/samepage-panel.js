@@ -2,6 +2,8 @@
   const titleNode = document.querySelector('.post-title');
   const bodyNode = document.querySelector('.post-body');
   const hasArticle = Boolean(titleNode && bodyNode);
+  const embeddedPreview = window.self !== window.top && new URLSearchParams(location.search).get('sourcePreview') === '1';
+  if (embeddedPreview) document.body.classList.add('sp-source-preview');
 
   const authorNode = document.querySelector('.post-author .name');
   const articleId = hasArticle ? (location.pathname.match(/article-\d+/) || ['article'])[0] : 'shelf';
@@ -479,6 +481,7 @@
       } catch (error) {
         addMessage('assistant', error.message);
         renderChat();
+        guideEvent('chat-error', { message: error.message });
       }
     });
     input.addEventListener('keydown', (event) => {
@@ -876,6 +879,7 @@
           }), button('放弃草稿', '', () => box.remove()));
           box.append(row);
           generate.append(box);
+          guideEvent('journal-draft-ready');
         } catch (error) { toast(error.message); }
         actionButton.disabled = false;
       }));
@@ -1158,6 +1162,7 @@
 
   if (hasArticle) {
     restoreHighlights();
+    if (embeddedPreview) return;
     document.addEventListener('selectionchange', () => {
       const selection = getSelection();
       const text = selection?.toString().trim();

@@ -11,7 +11,7 @@
   const PROMPT_2 = '帮我按时间线写成一篇短一点的日记。';
   const params = new URLSearchParams(location.search);
   const force = params.get('spaceTour') === '1' || params.get('tour') === 'space';
-  const stepsTotal = 12;
+  const stepsTotal = 11;
 
   const readState = () => {
     try { return JSON.parse(sessionStorage.getItem(STATE_KEY) || 'null'); } catch { return null; }
@@ -48,16 +48,6 @@
 
   let pending = false;
   try { pending = sessionStorage.getItem(PENDING_KEY) === '1'; } catch { pending = false; }
-  let readingDone = false;
-  try { readingDone = localStorage.getItem(READING_COMPLETE_KEY) === '1'; } catch { readingDone = false; }
-
-  // Full-product demo should start at 即聊即记. Only continue space tour when
-  // handed off from the reading tour (pending) or explicitly continuing.
-  if (force && !pending && !readingDone) {
-    location.replace('/?tour=1');
-    return;
-  }
-
   if (force) {
     try {
       localStorage.removeItem(COMPLETE_KEY);
@@ -84,11 +74,12 @@
       launcher.hidden = false;
       return;
     }
-    state = { active: true, step: 0, sub: 0 };
+    state = { active: true, step: 0, sub: 0, recording: params.get('record') === '1' };
     writeState();
     clearPending();
   }
   launcher.hidden = true;
+  document.body.classList.toggle('sp-tour-recording', !!state.recording);
 
   const card = document.createElement('aside');
   card.className = 'sp-tour-card';
@@ -111,7 +102,11 @@
   endButton.type = 'button';
   endButton.className = 'sp-tour-end';
   endButton.textContent = '结束引导';
-  actions.append(skipButton, endButton);
+  const exampleButton = document.createElement('button');
+  exampleButton.type = 'button';
+  exampleButton.className = 'sp-tour-example';
+  exampleButton.textContent = '填入示例';
+  actions.append(exampleButton, skipButton, endButton);
   card.append(progress, title, copy, actions);
   const cursor = document.createElement('span');
   cursor.className = 'sp-tour-cursor';
@@ -122,6 +117,7 @@
   let currentTarget = null;
   let intervalId = 0;
   let bodyObserver = null;
+  let renderFrame = 0;
 
   const currentView = () => {
     if (document.querySelector('.desktop-chat')) return 'work';
@@ -136,31 +132,19 @@
   const userBubbles = () => [...document.querySelectorAll('#chat .msg.user')];
   const hasDraft = () => !!document.querySelector('.journal-draft-pane:not([hidden]) .draft-body, .journal-draft-preview');
 
-  const ensureNoteSelected = () => {
-    if (checkedNotes().length) return true;
-    const box = noteBoxes()[0];
-    if (!box) return false;
-    box.checked = true;
-    box.dispatchEvent(new Event('change', { bubbles: true }));
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-    return true;
-  };
-
   const fillPrompt = (text) => {
     const input = document.getElementById('message');
     if (!input || input.disabled) return false;
     input.focus({ preventScroll: true });
-    input.value = text;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!input.value.trim()) {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     return true;
   };
-
-  const clickIf = (selectorOrNode) => {
-    const node = typeof selectorOrNode === 'string' ? document.querySelector(selectorOrNode) : selectorOrNode;
-    if (!node) return false;
-    node.click();
-    return true;
-  };
+  const archiveChat = () => document.querySelector('.browse-content [data-archive-chat]:not([data-archive-quote])');
+  const archiveModal = () => document.querySelector('dialog.archive-chat-dialog[open]');
+  const articleDetailClose = () => document.querySelector('#overlay:not(.hidden) [data-action="detail-back"]');
 
   const copyForStep = () => {
     const step = state.step;
@@ -169,7 +153,9 @@
     if (step === 1) return ['打开浏览库', '点左侧「浏览库」，回看打开过的文章与关联随记。'];
     if (step === 2) {
       if (currentView() !== 'history') return ['先打开浏览库', '点左侧「浏览库」。'];
-      return ['回看一篇阅读记录', '点任一浏览记录，可回到原文或继续整理相关随记。'];
+      if (sub === 1) return ['回到浏览库', '看完原文或原对话后，点「返回记录」继续。'];
+      if (archiveChat()) return ['回看完整阅读对话', '点文章卡片上的「查看原对话」，或从原文引用「定位对话位置」。看完后返回记录。'];
+      return ['回看一篇阅读记录', '有记录时可点开文章。空库时可跳过，进入日记库看看如何开始整理。'];
     }
     if (step === 3) return ['切换到日记库', '点左侧「日记库」。日历、随记和日记都在这里。'];
     if (step === 4) {
@@ -178,13 +164,14 @@
     }
     if (step === 5) {
       if (currentView() !== 'work') return ['进入整理对话', '在日记库点「和书友聊聊」。'];
-      if (sub === 0) return ['勾选随记素材', '在左侧勾选 1 条或多条随记。也可以点「全选」。'];
+      if (!noteBoxes().length) return ['先开始整理对话', '这一天没有可选随记。可切换「全部历史」，也可以点「不选随记，直接聊」。'];
+      if (sub === 0) return ['勾选随记素材', '按文章浏览随记。可以单选、全选当前文章，或切换「全部历史」找素材。'];
       return ['确认开始整理', '点「用这 N 条开始整理」。也可以「不选随记，直接聊」。'];
     }
     if (step === 6) {
       if (currentView() !== 'work' || choosing()) return ['先确认随记', '勾选随记后点「用这 N 条开始整理」，再来对话。'];
-      if (sub === 0) return ['先发第一句', `输入框已替你备好一句引导：「${PROMPT_1}」点发送，看看书友怎么接。`];
-      return ['再发第二句', `再发一句整理意图：「${PROMPT_2}」发送后就可以整理成日记。`];
+      if (sub === 0) return ['说一句今天的感受', '自己输入，或点「填入示例」，再发送。'];
+      return ['告诉书友你想怎样整理', '可以聊聊语气、篇幅或顺序。输入自己的要求，或填入第二句示例。'];
     }
     if (step === 7) {
       if (currentView() !== 'work') return ['回到整理页', '继续点右上角「整理成日记」。'];
@@ -193,7 +180,7 @@
     if (step === 8) {
       if (currentView() !== 'work') return ['回到整理页', '草稿出来后，先体验原文入口。'];
       if (!hasDraft()) return ['等待草稿出现', '生成后右侧会出现日记草稿，再体验「展开原文」。'];
-      return ['展开原文与预览摘录', '「展开原文」在右侧并排打开原文页；「预览摘录」看本地摘录。两边窗口可同时对照。'];
+      return ['展开原文对照草稿', '点「展开原文」，右侧可并排查看原文和草稿。没有可用原文时，可以跳过这一步。'];
     }
     if (step === 9) {
       if (currentView() !== 'work') return ['回到整理页', '回到对话后点「保存到日记库」。'];
@@ -212,11 +199,12 @@
   const queryTarget = () => {
     const step = state.step;
     const sub = state.sub || 0;
-    if (step === 0) return document.querySelector('.brand') || document.querySelector('.nav-label');
+    if (step === 0) return null;
     if (step === 1) return document.querySelector('.nav[data-view="history"]');
     if (step === 2) {
       if (currentView() !== 'history') return document.querySelector('.nav[data-view="history"]');
-      return document.querySelector('.browse-content .archive-title, .browse-content .item') || document.querySelector('.browse-content h1');
+      if (sub === 1) return archiveModal()?.querySelector('[data-archive-close]') || articleDetailClose();
+      return archiveChat() || document.querySelector('.browse-content .archive-title, .browse-content .item, .browse-content h1');
     }
     if (step === 3) return document.querySelector('.nav[data-view="library"]');
     if (step === 4) {
@@ -225,7 +213,7 @@
     }
     if (step === 5) {
       if (currentView() !== 'work') return document.getElementById('hero-start') || document.querySelector('[data-action="start"]');
-      if (sub === 0) return document.querySelector('[data-action="select-all"], [data-action="material-all"]') || noteBoxes()[0] || document.querySelector('.materials');
+      if (sub === 0) return noteBoxes()[0] || document.querySelector('[data-action="skip-selection"], .materials');
       return document.querySelector('[data-action="confirm-selection"]') || document.getElementById('material-confirm') || document.querySelector('[data-action="skip-selection"]');
     }
     if (step === 6) {
@@ -243,8 +231,8 @@
       return document.querySelector('.journal-draft-pane [data-action="save"], .journal-draft-preview [data-action="edit-draft"], [data-action="save"]');
     }
     if (step === 10) {
-      return document.querySelector('[data-action="detail-back"], .ticket-close')
-        || document.querySelector('[data-action="download-share"]')
+      return document.querySelector('[data-action="download-share"]')
+        || document.querySelector('[data-action="detail-back"], .ticket-close')
         || document.querySelector('[data-action="mode-note"], [data-action="return-article"]')
         || document.querySelector('.directory-entry.is-active, .directory-entry[aria-pressed="true"]')
         || document.querySelector('.brand');
@@ -261,16 +249,14 @@
       state.sub = 1;
       writeState();
     }
-    if (state.step === 5 && state.sub === 1 && currentView() === 'work' && !choosing()) {
+    if (state.step === 5 && currentView() === 'work' && !choosing()) {
       state.step = 6;
       state.sub = 0;
       writeState();
-      fillPrompt(PROMPT_1);
     }
     if (state.step === 6 && state.sub === 0 && userBubbles().length >= 1) {
       state.sub = 1;
       writeState();
-      fillPrompt(PROMPT_2);
     }
     if (state.step === 6 && state.sub === 1 && userBubbles().length >= 2) {
       state.step = 7;
@@ -295,23 +281,26 @@
       writeState();
     }
 
-    currentTarget?.classList.remove('sp-tour-target');
+    const previousTarget = currentTarget;
     currentTarget = queryTarget();
+    if (currentTarget !== previousTarget) previousTarget?.classList.remove('sp-tour-target');
     const [heading, message] = copyForStep();
     const isComplete = state.step >= stepsTotal;
-    progress.textContent = isComplete ? '空间体验完成' : `空间引导 ${Math.min(state.step + 1, stepsTotal)} / ${stepsTotal}`;
-    title.textContent = heading;
-    copy.textContent = message;
+    const progressLabel = isComplete ? '书友空间 · 已完成' : `书友空间 · ${state.step + 1} / ${stepsTotal}`;
+    if (progress.textContent !== progressLabel) progress.textContent = progressLabel;
+    if (title.textContent !== heading) title.textContent = heading;
+    if (copy.textContent !== message) copy.textContent = message;
+    card.dataset.step = String(state.step);
+    card.dataset.sub = String(state.sub || 0);
+    exampleButton.hidden = !(state.step === 6 && currentView() === 'work' && !choosing());
     skipButton.hidden = false;
-    skipButton.textContent = isComplete ? '从即聊即记再来一次' : '跳过本项';
+    skipButton.textContent = isComplete ? '从即聊即记再来一次' : state.step === 0 ? '开始体验' : '跳过本项';
     endButton.textContent = isComplete ? '完成' : '结束引导';
 
-    if (state.step === 6 && currentView() === 'work' && !choosing()) {
-      fillPrompt(state.sub === 0 ? PROMPT_1 : PROMPT_2);
-    }
-
     if (isVisible(currentTarget)) {
-      currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+      if (currentTarget !== previousTarget && !document.activeElement?.matches('input, textarea, [contenteditable="true"]')) {
+        currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      }
       currentTarget.classList.add('sp-tour-target');
       const rect = currentTarget.getBoundingClientRect();
       cursor.hidden = false;
@@ -332,10 +321,12 @@
       card.style.left = `${Math.max(12, (innerWidth - Math.min(360, innerWidth - 24)) / 2)}px`;
       card.style.top = `${Math.max(84, Math.min(innerHeight - card.offsetHeight - 20, innerHeight * 0.28))}px`;
     }
-    if (state.step < stepsTotal) writeState();
   };
 
-  const render = () => requestAnimationFrame(place);
+  const render = () => {
+    if (renderFrame || !card.isConnected) return;
+    renderFrame = requestAnimationFrame(() => { renderFrame = 0; place(); });
+  };
   const advance = () => {
     state.step += 1;
     state.sub = 0;
@@ -351,6 +342,9 @@
         localStorage.setItem(DISMISS_KEY, '1');
       }
     } catch { /* Ignore disabled storage. */ }
+    state.active = false;
+    state.step = -1;
+    document.body.classList.remove('sp-tour-recording');
     clearState();
     clearPending();
     currentTarget?.classList.remove('sp-tour-target');
@@ -361,92 +355,19 @@
     launcher.hidden = false;
   };
 
-  const assistSkip = () => {
-    if (state.step === 4 && currentView() === 'library') {
-      clickIf('#hero-start') || clickIf('[data-action="start"]');
-      return;
-    }
-    if (state.step === 5 && currentView() === 'work') {
-      if (state.sub === 0) {
-        ensureNoteSelected();
-        state.sub = 1;
-        writeState();
-        render();
-        return;
-      }
-      if (!clickIf('[data-action="confirm-selection"]') && !clickIf('#material-confirm')) {
-        clickIf('[data-action="skip-selection"]');
-      }
-      setTimeout(() => {
-        if (!choosing()) {
-          state.step = 6;
-          state.sub = 0;
-          writeState();
-          fillPrompt(PROMPT_1);
-          render();
-        }
-      }, 250);
-      return;
-    }
-    if (state.step === 6 && currentView() === 'work') {
-      if (choosing()) {
-        ensureNoteSelected();
-        clickIf('[data-action="confirm-selection"]') || clickIf('#material-confirm') || clickIf('[data-action="skip-selection"]');
-        setTimeout(() => { fillPrompt(PROMPT_1); render(); }, 250);
-        return;
-      }
-      fillPrompt(state.sub === 0 ? PROMPT_1 : PROMPT_2);
-      if (state.sub === 0) {
-        state.sub = 1;
-        writeState();
-        fillPrompt(PROMPT_2);
-        render();
-        return;
-      }
-      advance();
-      return;
-    }
-    if (state.step === 7) {
-      clickIf('[data-action="generate"]');
-      setTimeout(render, 400);
-      return;
-    }
-    if (state.step === 8) {
-      if (!hasDraft()) {
-        clickIf('[data-action="generate"]');
-        setTimeout(render, 400);
-        return;
-      }
-      // Preview only — stay in work view so save can follow.
-      if (!clickIf('[data-action="preview-excerpt"]')) clickIf('[data-action="toggle-source"]');
-      setTimeout(() => advance(), 350);
-      return;
-    }
-    if (state.step === 9 && hasDraft()) {
-      clickIf('.journal-draft-pane [data-action="save"]') || clickIf('[data-action="save"]');
-      setTimeout(render, 300);
-      return;
-    }
-    if (state.step === 10) {
-      clickIf('[data-action="detail-back"]') || clickIf('.ticket-close');
-      setTimeout(() => advance(), 250);
+  skipButton.addEventListener('click', () => {
+    if (state.step >= stepsTotal) {
+      location.href = `/?tour=1${state.recording ? '&record=1' : ''}`;
       return;
     }
     advance();
-  };
-
-  skipButton.addEventListener('click', () => {
-    if (state.step >= stepsTotal) {
-      location.href = '/?tour=1';
-      return;
-    }
-    assistSkip();
   });
+  exampleButton.addEventListener('click', () => fillPrompt(state.sub === 0 ? PROMPT_1 : PROMPT_2));
   endButton.addEventListener('click', () => {
     finish(state.step >= stepsTotal);
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && card.isConnected) finish(false);
+    if (event.key === 'Escape' && card.isConnected && card.contains(document.activeElement)) finish(false);
   });
 
   document.addEventListener('click', (event) => {
@@ -463,7 +384,7 @@
     const save = event.target.closest('[data-action="save"]');
     const original = event.target.closest('[data-action="toggle-source"], [data-action="preview-excerpt"], [data-action="open-source"]');
     const companion = event.target.closest('[data-action="mode-note"], [data-action="return-article"]');
-    const browseItem = event.target.closest('.browse-content .archive-title, .browse-content .item');
+    const browseItem = event.target.closest('.browse-content .archive-title, .browse-content .item, .browse-content [data-archive-chat]');
     const brand = event.target.closest('.brand, .nav-label');
     const noteChoice = event.target.closest('[data-archive-select], [data-material], [data-note], .note-choice');
 
@@ -471,7 +392,8 @@
     if (state.step === 1 && historyNav) { advance(); return; }
     if (state.step === 2) {
       if (historyNav) { render(); return; }
-      if (browseItem) advance();
+      if (browseItem) { state.sub = 1; writeState(); render(); }
+      else if (state.sub === 1 && event.target.closest('#overlay [data-action="detail-back"]')) advance();
       return;
     }
     if (state.step === 3 && libraryNav) { advance(); return; }
@@ -495,37 +417,11 @@
         }, 30);
         return;
       }
-      if (state.sub === 1 && (confirm || skipSel)) {
-        setTimeout(() => {
-          state.step = 6;
-          state.sub = 0;
-          writeState();
-          fillPrompt(PROMPT_1);
-          render();
-        }, 200);
-      }
+      if (confirm || skipSel) render();
       return;
     }
     if (state.step === 6) {
-      if (confirm || skipSel) {
-        setTimeout(() => { fillPrompt(PROMPT_1); render(); }, 200);
-        return;
-      }
-      if (send) {
-        setTimeout(() => {
-          const count = userBubbles().length;
-          if (state.sub === 0 && count >= 1) {
-            state.sub = 1;
-            writeState();
-            fillPrompt(PROMPT_2);
-            render();
-          } else if (state.sub === 1 && count >= 2) {
-            advance();
-          } else {
-            render();
-          }
-        }, 350);
-      }
+      if (confirm || skipSel || send) render();
       return;
     }
     if (state.step === 7 && generate) {
@@ -569,7 +465,7 @@
     }
   });
   document.addEventListener('samepage:space-journal-saved', () => {
-    if (state.step === 9) {
+    if (state.step >= 8 && state.step <= 9) {
       state.step = 10;
       state.sub = 0;
       writeState();
@@ -577,9 +473,14 @@
     }
   });
 
+  document.addEventListener('close', (event) => {
+    if (state.step === 2 && state.sub === 1 && event.target.matches?.('dialog.archive-chat-dialog')) advance();
+  }, true);
   window.addEventListener('resize', render, { passive: true });
   window.addEventListener('scroll', render, { passive: true });
-  bodyObserver = new MutationObserver(() => render());
+  bodyObserver = new MutationObserver((changes) => {
+    if (changes.some(({target}) => !card.contains(target) && target !== cursor)) render();
+  });
   bodyObserver.observe(document.body, { childList: true, subtree: true });
   intervalId = setInterval(() => {
     if (card.isConnected) render();

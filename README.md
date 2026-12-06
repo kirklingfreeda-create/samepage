@@ -4,6 +4,13 @@
 
 静态知乎专栏页是书架和演示现场。真实外部内容以搜索摘要和原文链接进入。
 
+## 体验与下载
+
+- [线上主站](https://samepage-30hq.onrender.com/)
+- [完整交互引导](https://samepage-30hq.onrender.com/?tour=1)
+- [录屏引导](https://samepage-30hq.onrender.com/recording-guide.html)
+- [从仓库下载浏览器扩展 ZIP](https://github.com/kirklingfreeda-create/samepage/raw/refs/heads/main/frontend/SamePage-extension.zip)。解压后加载含 `manifest.json` 的 `extension` 目录，并按下方说明启动本机服务。
+
 ## 启动
 
 在项目目录执行：

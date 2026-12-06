@@ -18,6 +18,12 @@
 .sp-tour-actions button:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.36);background:rgba(255,255,255,.1)}
 .sp-tour-actions button:active{transform:translateY(1px)}
 .sp-tour-end{margin-left:auto;background:rgba(255,255,255,.08)}
+.sp-tour-actions .sp-tour-example{background:#eaf3ff;color:#174579;border-color:#eaf3ff;font-weight:650}
+.sp-tour-actions .sp-tour-example:hover{background:#fff;color:#12395f}
+.sp-tour-actions .sp-tour-example[hidden]{display:none}
+.sp-tour-recording .sp-tour-target{box-shadow:0 0 0 6px rgba(43,131,255,.16)!important}
+.sp-tour-recording .sp-tour-card,.sp-tour-recording .sp-tour-cursor{animation:none}
+.sp-source-preview :is(#samepage-panel,.sp-mobile-launcher,.sp-mark-selection){display:none!important}
 .sp-tour-centered{position:fixed}
 .sp-tour-target{outline:3px solid rgba(43,131,255,.9)!important;outline-offset:4px!important;box-shadow:0 0 0 9999px rgba(13,31,54,.11),0 0 0 8px rgba(43,131,255,.13)!important;border-radius:5px!important}
 .sp-mobile-launcher.sp-tour-target,#samepage-panel.sp-tour-target{z-index:7200!important}
