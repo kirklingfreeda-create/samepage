@@ -118,3 +118,9 @@ CREATE TABLE IF NOT EXISTS article_notes(
   generated_at TEXT,
   PRIMARY KEY (user_id, content_id)
 );
+
+CREATE TABLE IF NOT EXISTS visitor_chat_quota(
+  user_id TEXT PRIMARY KEY,
+  quota_day TEXT NOT NULL,
+  requests INTEGER NOT NULL
+);

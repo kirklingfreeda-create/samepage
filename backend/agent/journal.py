@@ -5,9 +5,10 @@ import re
 import time
 
 from backend.config import journal_model, root, test_model
-from backend.services import llm
+from backend.services import llm, store
 
 CHAT_ERRORS = {
+    "daily_chat_limit": (429, "daily_chat_limit", store.CHAT_LIMIT_MESSAGE),
     "invalid_request": (400, "invalid_request", "对话内容格式有误。"),
     "credential_unavailable": (503, "credential_unavailable", "书友服务尚未配置 DeepSeek API 密钥。"),
     "model_unavailable": (502, "network_failed", "暂时连不上 DeepSeek，可以重试。"),
@@ -78,7 +79,7 @@ def chat_messages(payload):
     return messages
 
 
-def iter_chat(payload):
+def iter_chat(payload, *, user_id=None):
     messages = chat_messages(payload)
     if test_model():
         parts = ["[测试模型] 我在，", "我们慢慢说。这不是 DeepSeek 的真实回复。"]
@@ -91,6 +92,8 @@ def iter_chat(payload):
         return
     if not llm.configured():
         raise ValueError("credential_unavailable")
+    if user_id is not None and not store.reserve_chat_turn(user_id):
+        raise ValueError("daily_chat_limit")
     try:
         for piece in llm.stream_deltas(messages, model=journal_model(), timeout=45):
             yield json.dumps({"type": "delta", "text": piece}, ensure_ascii=False) + "\n"

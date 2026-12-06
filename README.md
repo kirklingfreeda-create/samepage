@@ -50,4 +50,4 @@ python -m unittest tests.unit.test_recording tests.unit.test_memory tests.unit.t
 
 ## 云端部署
 
-[在 Render 部署](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fkirklingfreeda-create%2Fsamepage)。选择 Free Web Service。免费实例重启或重新部署后可能丢失 SQLite 记录，仅用于演示。模型凭证可在 Render 私密配置中单独添加。健康检查为 /health，扩展 ZIP 路径为 /SamePage-extension.zip。扩展默认连接线上主站。自行本地启动完整后端时，需单独配置两项服务器环境变量。
+[在 Render 部署](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fkirklingfreeda-create%2Fsamepage)。选择 Free Web Service。免费实例重启或重新部署后可能丢失 SQLite 记录，仅用于演示。模型凭证可在 Render 私密配置中单独添加。真实模型的两种聊天入口共用每个访客会话每日 20 次额度，北京时间零点重置。健康检查为 /health，扩展 ZIP 路径为 /SamePage-extension.zip。扩展默认连接线上主站。自行本地启动完整后端时，需单独配置两项服务器环境变量。

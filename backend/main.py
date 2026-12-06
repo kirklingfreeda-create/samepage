@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _stream_chat(self, data):
         try:
-            stream = iter_chat(data)
+            stream = iter_chat(data, user_id=self.current_user())
             first = next(stream)
         except StopIteration:
             self.send_json({"code": "model_unavailable", "message": "书友没有返回内容。"}, 502)

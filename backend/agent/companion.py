@@ -472,6 +472,8 @@ def handle_chat(user_id, data):
     text = str(data.get("text") or "").strip()
     if not text:
         return 400, {"error": "请输入一句话"}
+    if llm.configured() and not llm.test_model() and not store.reserve_chat_turn(user_id):
+        return 429, {"code": "daily_chat_limit", "message": store.CHAT_LIMIT_MESSAGE}
     web_search = data.get("web_search") is True
     raw_context = data.get("context")
     context = reading_context(raw_context)

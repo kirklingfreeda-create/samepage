@@ -1,5 +1,5 @@
 """Shared reading, note and journal storage."""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import json
 import uuid
 
@@ -62,6 +62,26 @@ def ensure_user(user_id):
             VALUES (?,?,?,?,?,?,?,?)""",
             (user_id, "自然随意", "简短", "较少", 1, "", 0, 0),
         )
+
+
+CHAT_DAILY_LIMIT = 20
+CHAT_LIMIT_MESSAGE = "今天的 20 次对话额度已用完，将于北京时间零点重置。"
+
+
+def reserve_chat_turn(user_id):
+    """Reserve one turn atomically across both chat endpoints."""
+    quota_day = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    with connect() as db:
+        result = db.execute("""
+            INSERT INTO visitor_chat_quota (user_id, quota_day, requests) VALUES (?, ?, 1)
+            ON CONFLICT(user_id) DO UPDATE SET
+                quota_day = excluded.quota_day,
+                requests = CASE WHEN visitor_chat_quota.quota_day = excluded.quota_day
+                                THEN visitor_chat_quota.requests + 1 ELSE 1 END
+            WHERE visitor_chat_quota.quota_day <> excluded.quota_day
+               OR visitor_chat_quota.requests < ?
+        """, (user_id, quota_day, CHAT_DAILY_LIMIT))
+        return result.rowcount == 1
 
 
 def preferences(user_id):
