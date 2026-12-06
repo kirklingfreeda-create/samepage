@@ -50,4 +50,4 @@ python -m unittest tests.unit.test_recording tests.unit.test_memory tests.unit.t
 
 ## 云端部署
 
-[在 Render 部署](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fkirklingfreeda-create%2Fsamepage)。确认 Starter 服务和持久磁盘费用，在 Render 私密配置中填写凭证，再创建服务。健康检查为 /health，扩展 ZIP 路径为 /SamePage-extension.zip。扩展安装后仍连接本机 4181 服务。
+[在 Render 部署](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fkirklingfreeda-create%2Fsamepage)。选择 Free Web Service。免费实例重启或重新部署后可能丢失 SQLite 记录，仅用于演示。模型凭证可在 Render 私密配置中单独添加。健康检查为 /health，扩展 ZIP 路径为 /SamePage-extension.zip。扩展安装后仍连接本机 4181 服务。
