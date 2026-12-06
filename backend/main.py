@@ -38,6 +38,12 @@ def session_secret():
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle_one_request(self):
+        # HTTP keep-alive can reuse this handler for a different visitor.
+        self._user_id = None
+        self._new_cookie = None
+        super().handle_one_request()
+
     def current_user(self):
         if getattr(self, "_user_id", None):
             return self._user_id

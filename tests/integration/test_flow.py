@@ -1,3 +1,4 @@
+from http.client import HTTPConnection
 import json
 import os
 import socket
@@ -59,6 +60,37 @@ class IntegratedFlowTest(unittest.TestCase):
         self.assertEqual(status, 200)
         token = cookie.split(";", 1)[0]
         return token, payload
+
+    def test_daily_chat_quota_keeps_visitors_separate_on_one_connection(self):
+        connection = HTTPConnection(*self.server.server_address, timeout=10)
+        self.addCleanup(connection.close)
+
+        def chat(cookie=None):
+            headers = {"Content-Type": "application/json"}
+            if cookie:
+                headers["Cookie"] = cookie
+            payload = {"text": "帮我记下来", "session_id": os.urandom(8).hex()}
+            connection.request("POST", "/api/chat", json.dumps(payload), headers)
+            response = connection.getresponse()
+            token = response.getheader("Set-Cookie", "").split(";", 1)[0]
+            return response.status, json.loads(response.read()), token
+
+        with patch("backend.services.llm.configured", return_value=True), \
+             patch("backend.services.llm.test_model", return_value=False):
+            status, _, first = chat()
+            self.assertEqual(status, 200)
+            self.assertTrue(first)
+            socket_in_use = connection.sock
+            for _ in range(19):
+                status, _, cookie = chat(first)
+                self.assertEqual((status, cookie), (200, ""))
+            status, body, _ = chat(first)
+            self.assertEqual((status, body["code"]), (429, "daily_chat_limit"))
+            status, _, second = chat()
+            self.assertEqual(status, 200)
+            self.assertTrue(second)
+            self.assertNotEqual(first, second)
+            self.assertIs(connection.sock, socket_in_use)
 
     def test_reading_quotes_keep_real_message_anchors_and_session_boundaries(self):
         cookie, _ = self.session()
