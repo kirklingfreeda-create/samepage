@@ -9,7 +9,7 @@
 - [线上主站](https://samepage-30hq.onrender.com/)
 - [完整交互引导](https://samepage-30hq.onrender.com/?tour=1)
 - [录屏引导](https://samepage-30hq.onrender.com/recording-guide.html)
-- [从仓库下载浏览器扩展 ZIP](https://github.com/kirklingfreeda-create/samepage/raw/refs/heads/main/frontend/SamePage-extension.zip)。解压后加载含 `manifest.json` 的 `extension` 目录，并按下方说明启动本机服务。
+- [从仓库下载浏览器扩展 ZIP](https://github.com/kirklingfreeda-create/samepage/raw/refs/heads/main/frontend/SamePage-extension.zip)。解压后加载含 `manifest.json` 的 `extension` 目录。扩展连接线上服务。
 
 ## 启动
 
@@ -24,7 +24,7 @@ python scripts/start.py
 - `/` 是专栏广场。文章右侧书友面板有即聊即记、浏览、日记。
 - `/library` 和 `/workspace` 都是个人阅读空间：即聊即记、浏览库、日记库。
 
-密钥只放在本机 `.env`，页面不能修改服务器密钥。可以参考 `.env.example`：
+自部署时，通过服务器环境变量或本机 `.env` 配置凭证。使用线上主站和扩展无需填写密钥。可以参考 `.env.example`：
 
 - `DEEPSEEK_API_KEY`：没有它时，聊天和日记会说明未配置，不会假装生成。
 - `ZHIHU_ACCESS_SECRET`：没有它时，知乎搜索失败并说明原因。
@@ -38,13 +38,6 @@ python scripts/start.py
 
 在 `chrome://extensions/` 开启开发者模式，选择「加载未打包的扩展程序」，然后选中项目里的 `extension` 目录。
 
-扩展连接本机 `4181` 端口。在项目目录的 PowerShell 中启动服务：
-
-```powershell
-$env:PORT = "4181"
-python scripts/start.py
-```
-
 刷新知乎问题页或专栏文章页，点右下角的 S 打开书友。
 
 ## 测试
@@ -57,4 +50,4 @@ python -m unittest tests.unit.test_recording tests.unit.test_memory tests.unit.t
 
 ## 云端部署
 
-[在 Render 部署](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fkirklingfreeda-create%2Fsamepage)。选择 Free Web Service。免费实例重启或重新部署后可能丢失 SQLite 记录，仅用于演示。模型凭证可在 Render 私密配置中单独添加。健康检查为 /health，扩展 ZIP 路径为 /SamePage-extension.zip。扩展安装后仍连接本机 4181 服务。
+[在 Render 部署](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fkirklingfreeda-create%2Fsamepage)。选择 Free Web Service。免费实例重启或重新部署后可能丢失 SQLite 记录，仅用于演示。模型凭证可在 Render 私密配置中单独添加。健康检查为 /health，扩展 ZIP 路径为 /SamePage-extension.zip。扩展默认连接线上主站。自行本地启动完整后端时，需单独配置两项服务器环境变量。

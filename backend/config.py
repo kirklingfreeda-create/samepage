@@ -1,6 +1,5 @@
 """Runtime configuration. Secrets come from the environment or a local .env file."""
 from pathlib import Path
-from contextvars import ContextVar
 import os
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,11 +78,8 @@ def test_model():
     return os.getenv("SAMEPAGE_TEST_MODEL") == "1"
 
 
-reader_deepseek_key = ContextVar("reader_deepseek_key", default="")
-
-
 def deepseek_key():
-    return reader_deepseek_key.get() or (os.getenv("DEEPSEEK_API_KEY") or "").strip()
+    return (os.getenv("DEEPSEEK_API_KEY") or "").strip()
 
 
 def deepseek_model():

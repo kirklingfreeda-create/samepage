@@ -118,8 +118,3 @@ CREATE TABLE IF NOT EXISTS article_notes(
   generated_at TEXT,
   PRIMARY KEY (user_id, content_id)
 );
-
-CREATE TABLE IF NOT EXISTS reader_model_keys(
-  user_id TEXT PRIMARY KEY,
-  api_key TEXT NOT NULL
-);

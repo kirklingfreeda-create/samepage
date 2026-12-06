@@ -64,18 +64,6 @@ def ensure_user(user_id):
         )
 
 
-def reader_model_key(user_id):
-    with connect() as db:
-        row = db.execute("SELECT api_key FROM reader_model_keys WHERE user_id=?", (user_id,)).fetchone()
-        return row["api_key"] if row else ""
-
-
-def save_reader_model_key(user_id, key):
-    with connect() as db:
-        db.execute("""INSERT INTO reader_model_keys(user_id, api_key) VALUES (?,?)
-            ON CONFLICT(user_id) DO UPDATE SET api_key=excluded.api_key""", (user_id, key))
-
-
 def preferences(user_id):
     ensure_user(user_id)
     with connect() as db:

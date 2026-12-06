@@ -5,7 +5,6 @@ import re
 from pathlib import Path
 from time import sleep, time
 
-from backend.config import reader_deepseek_key
 from backend.database.connection import connect
 from backend.services import llm, store
 
@@ -75,7 +74,6 @@ def process_one():
             WHERE user_id=? AND content_id=? ORDER BY created_at,rowid
         """, (user, article))]
 
-    token = reader_deepseek_key.set(store.reader_model_key(user))
     try:
         summary = None
         if title and any(message["role"] == "user" for message in messages):
@@ -111,8 +109,6 @@ def process_one():
                 UPDATE article_notes SET status='failed', due=?
                 WHERE user_id=? AND content_id=? AND revision=? AND status='running'
             """, (time() + 900, *key))
-    finally:
-        reader_deepseek_key.reset(token)
 
 
 def run_worker():

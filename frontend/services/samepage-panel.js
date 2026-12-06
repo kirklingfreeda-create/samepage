@@ -949,41 +949,6 @@
       suggestActions.append(suggestButton, applySuggestion);
       suggestSection.append(suggestStatus, suggestActions);
       form.append(suggestSection);
-      const modelSection = el('section', 'sp-model-settings');
-      modelSection.append(el('h4', '', 'DeepSeek API'));
-      const modelText = status.model?.test_mode ? '当前正在使用测试模型。'
-        : status.model?.configured ? '已配置。输入新密钥可更新当前会话的配置。' : '尚未配置。';
-      modelSection.append(el('p', 'sp-field-help', modelText));
-      const keyField = el('label', 'sp-field');
-      keyField.append('DeepSeek API 密钥');
-      const keyInput = el('input');
-      keyInput.type = 'password';
-      keyInput.autocomplete = 'off';
-      keyInput.spellcheck = false;
-      keyInput.placeholder = 'sk-…';
-      keyField.append(keyInput);
-      const keyStatus = el('p', 'sp-field-help', '');
-      keyStatus.setAttribute('role', 'status');
-      const saveKey = button('保存密钥', 'sp-secondary', async () => {
-        const key = keyInput.value.trim();
-        if (!key) { keyStatus.textContent = '请先输入密钥。'; return; }
-        saveKey.disabled = true;
-        try {
-          await request('/api/reader/model-key', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
-          keyInput.value = '';
-          keyStatus.textContent = '密钥已保存。';
-        } catch (error) {
-          keyStatus.textContent = error.message;
-        } finally {
-          saveKey.disabled = false;
-        }
-      });
-      keyInput.addEventListener('keydown', event => {
-        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); saveKey.click(); }
-      });
-      modelSection.append(keyField, saveKey, keyStatus);
-      form.append(modelSection);
       const actions = el('div', 'sp-settings-actions'); actions.append(button('返回', 'sp-secondary', () => setTab('chat')));
       const save = button('保存偏好', 'sp-primary'); save.type = 'submit'; actions.append(save); form.append(actions);
       form.addEventListener('submit', async (event) => {
