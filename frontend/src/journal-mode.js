@@ -1,0 +1,331 @@
+(function installJournalMode(global) {
+  const originalRenderWork = global.renderWork;
+  const originalUpdateMaterials = global.updateMaterials;
+  const originalEditorSources = global.editorSources;
+  const originalShowDetail = global.showDetail;
+
+  function conversationPreview(conversation) {
+    const firstUser = conversation.messages.find((message) => message.role === 'user');
+    return firstUser?.content || conversation.messages[0]?.content || '';
+  }
+
+  global.updateMaterials = function updateJournalMaterials() {
+    originalUpdateMaterials();
+    $('material-list')?.querySelectorAll('[data-material]').forEach(input => {
+      const note = data.notes.find(item => item.id === input.dataset.material);
+      const detail = note && noteReadingDetail(note);
+      if (detail?.kind !== 'conversation') return;
+      const badge = document.createElement('small');
+      badge.className = 'demo-badge';
+      badge.textContent = `含对话 · ${detail.messages.length} 条`;
+      input.nextElementSibling?.prepend(badge);
+    });
+    const noteCount = selectedNotes().length;
+    $('material-count').textContent = work.choosing ? '已选 ' + noteCount + ' 条随记' : '已引用 ' + noteCount + ' 条随记' + (work.pendingRefs.length ? ' · 待引用 ' + work.pendingRefs.length + ' 条' : '');
+    const generate = document.querySelector('.conversation-actions [data-action="generate"]');
+    if (generate) {
+      const ready = hasJournalMaterial() || work.pendingRefs.length || (work.messages || []).some((message) => message.role === 'user' && String(message.text || '').trim());
+      generate.disabled = !!work.activeReply || !!work.generating;
+      generate.title = ready ? '整理成日记草稿，确认后才会保存' : '请先选择素材，或先在对话里写下你的想法';
+    }
+  };
+
+  global.renderWork = function renderJournalWork() {
+    originalRenderWork();
+    const title = document.querySelector('.materials-top h2');
+    if (title) title.textContent = '整理素材';
+    const hint = document.querySelector('.materials-tools .muted');
+    hint?.remove();
+    const button = document.querySelector('.conversation-actions [data-action="generate"]');
+    if (button) button.textContent = work.generating ? '正在整理…' : '整理成日记';
+    if (work.generationError) {
+      const composer = document.querySelector('.composer');
+      composer.insertAdjacentHTML('afterbegin', `<div class="generation-error" role="alert">${esc(work.generationError)} <button class="plain" data-action="generate" type="button">重试</button></div>`);
+    }
+  };
+
+  function journalNotes() {
+    return selectedNotes().filter((note) => !note.id.startsWith('conversation-')).map((note) => {
+      const article = source(note);
+      return { id: note.id, text: note.text, ...(article ? { source: { title: article.title, summary: article.text } } : {}) };
+    });
+  }
+
+  function journalConversations() {
+    return [...noteConversationMaterials(selectedNotes()), ...selectedReadingConversations().map((conversation) => ({
+      sessionId: conversation.sessionId, title: conversation.title,
+      ...(conversation.source ? { source: { title: conversation.source.title, summary: conversation.source.summary } } : {}),
+      messages: conversation.messages.map(({ id, role, content }) => ({ id, role, content })),
+    }))];
+  }
+
+  function journalTranscript() {
+    return work.messages.filter((message) => message.role === 'user' || (message.role === 'assistant' && message.status === 'complete'))
+      .map((message, index) => ({ id: message.id || `journal-${work.sessionId}-${index}`, role: message.role, content: message.text }));
+  }
+
+  function journalConversationRef(transcript) {
+    if (!transcript.some((message) => message.role === 'user')) return [];
+    return [{ type: 'journal-conversation', sessionId: work.sessionId, messages: transcript }];
+  }
+
+  global.generateJournalDraft = async function generateJournal() {
+    if (!work || work.activeReply || work.generating) return;
+    const pending = work.pendingRefs.filter(id => data.notes.some(note => note.id === id));
+    if (!(hasJournalMaterial() || pending.length)) { toast('请先选择素材，或先在对话里写下你的想法'); return; }
+    if (work.draft !== null && work.dirty && !confirm('重新整理会覆盖当前手动修改过的草稿，继续吗？')) return;
+    const session = work;
+    session.selected = [...new Set([...session.selected, ...pending])];
+    session.pendingRefs = [];
+    const transcript = journalTranscript();
+    const additionCount = session.additions.length;
+    const notes = selectedNotes();
+    const readings = selectedReadingConversations();
+    const payload = { notes: journalNotes(), conversations: journalConversations(), transcript };
+    session.generating = true;
+    session.generationError = '';
+    renderWork();
+    try {
+      const response = await fetch('/api/journal/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.message || '日记生成失败，可以重试。');
+      if (!result || typeof result.title !== 'string' || !result.title.trim() || typeof result.body !== 'string' || !result.body.trim()) throw new Error('日记格式无效，可以重试。');
+      if (work !== session || session.additions.length !== additionCount) return;
+      session.title = result.title.trim();
+      session.draft = result.body.trim();
+      session.draftSources = notes.map((note) => note.id);
+      session.draftSourceRefs = [
+        ...journalConversationRef(transcript),
+        ...notes.map((note) => ({ type: 'note', id: note.id })),
+        ...readings.map((conversation) => ({ type: 'conversation', sessionId: conversation.sessionId, messageIds: conversation.messages.map((message) => message.id) })),
+      ];
+      session.draftHasDemoSources = notes.some((note) => note.isDemo) || readings.some((conversation) => conversation.isDemo);
+      session.draftAdditions = session.additions.length > 0;
+      session.dirty = false;
+      session.editorEntry = 'draft';
+      session.messages.push({ role: 'interface', label: '日记整理', text: '草稿已经放在右侧。可以保存到日记库，或让书友改改。' });
+      document.dispatchEvent(new CustomEvent('samepage:space-journal-generated', { detail: { title: session.title } }));
+    } catch (error) {
+      if (work === session && session.additions.length === additionCount) {
+        session.generationError = error instanceof TypeError ? '连接中断，原对话、素材和草稿均已保留。' : error.message;
+        renderWork();
+      }
+    } finally {
+      if (work === session) session.generating = false;
+      if (work === session && view === 'work') renderWork();
+    }
+  };
+
+  function conversationSourceRefs(refs) {
+    return (refs || []).filter((ref) => ref?.type === 'journal-conversation'
+      ? Array.isArray(ref.messages) && ref.messages.length
+      : ref?.type === 'conversation' && readingConversations.some((conversation) => conversation.sessionId === ref.sessionId));
+  }
+
+  function resolveConversation(ref, journalTitle) {
+    if (ref?.type === 'journal-conversation') {
+      return { title: journalTitle?.trim() || '日记整理对话', messages: ref.messages, isJournal: true };
+    }
+    return readingConversations.find((item) => item.sessionId === ref?.sessionId);
+  }
+
+  global.editorSources = function journalEditorSources(ids) {
+    const entryId = work?.editorEntry || libraryJournalId;
+    const saved = entryId && entryId !== 'draft' ? data.journals.find((journal) => journal.id === entryId) : null;
+    const refs = conversationSourceRefs(saved?.sourceRefs || work?.draftSourceRefs);
+    if (!refs.length) return originalEditorSources(ids, false);
+    const notes = (ids || []).filter((id) => data.notes.some((note) => note.id === id));
+    const sources = document.createElement('template');
+    sources.innerHTML = originalEditorSources(ids, false);
+    const list = sources.content.querySelector('details');
+    const readingRefs = refs.filter((ref) => ref.type === 'conversation');
+    const journalRefs = refs.filter((ref) => ref.type === 'journal-conversation');
+    const preview = (ref) => {
+      const conversation = resolveConversation(ref, saved?.title || work?.title);
+      return `<button class="source-preview" type="button" data-action="open-reading-conversation" data-session-id="${esc(ref.sessionId)}"><span class="muted">${conversation.messages.length} 条消息${conversation.isDemo ? ' · 演示' : ''}</span><p>${esc(conversation.title)}</p></button>`;
+    };
+    list.querySelector('summary').textContent = `关联随记 · ${notes.length + readingRefs.length} 条`;
+    list.insertAdjacentHTML('beforeend', readingRefs.map(preview).join(''));
+    const journalSection = journalRefs.length
+      ? `<details class="document-sources"><summary>日记整理对话</summary>${journalRefs.map(preview).join('')}</details>` : '';
+    return list.outerHTML + journalSection;
+  };
+
+  global.save = async function saveJournalWithSources(onSaved) {
+    if (librarySaving || !work?.draft?.trim()) return;
+    const sourceRefs = [
+      ...journalConversationRef(journalTranscript()),
+      ...(work.draftSourceRefs || []).filter((ref) => ref.type !== 'journal-conversation'),
+    ];
+    const journal = { id: (work.saveId ||= uid()), date: work.date, time: timeNow(), title: work.title.trim() || '无标题日记', text: work.draft.trim(), sources: work.draftSources || [], sourceRefs, durationSeconds: Math.max(0, Math.round((Date.now() - work.startedAt) / 1000)), savedAt: new Date().toISOString() };
+    if (work.draftHasDemoSources) journal.hasDemoSources = true;
+    if (!await persistLibraryChange((state) => ({ ...state, journals: [{ ...journal, sources: journal.sources.filter((id) => state.notes.some((note) => note.id === id)), sourceRefs: journal.sourceRefs.filter((ref) => ref.type !== 'note' || state.notes.some((note) => note.id === ref.id)) }, ...state.journals] }))) { toast('服务器未确认保存，可以重试。'); return; }
+    if (onSaved) {
+      onSaved();
+      toast('日记已自动保存');
+      return;
+    }
+    work = null;
+    libraryJournalId = journal.id;
+    view = 'editor';
+    render();
+    window.scrollTo(0, 0);
+    showShareCard(journal.id);
+  };
+
+  function showReadingConversation(sessionId) {
+    const journal = data.journals.find((item) => item.id === (modal?.kind === 'journal' ? modal.id : work?.editorEntry || libraryJournalId));
+    const ref = (journal?.sourceRefs || work?.draftSourceRefs || []).find((item) =>
+      item.type === 'journal-conversation' && item.sessionId === sessionId);
+    let conversation = resolveConversation(ref || { sessionId }, journal?.title || work?.title);
+    if (!conversation) {
+      const note = data.notes.find((item) => noteReadingDetail(item)?.sessionId === sessionId);
+      const detail = note && noteReadingDetail(note);
+      if (detail?.messages?.length) conversation = { title: source(note)?.title || '阅读对话', messages: detail.messages, isDemo: !!note.isDemo };
+    }
+    if (!conversation) { toast('原阅读对话暂时不可用。'); return; }
+    if (modal && modal.kind !== 'conversation') detailStack.push({ ...modal, scroll: $('overlay').querySelector('.modal-body')?.scrollTop || 0 });
+    modal = { kind: 'conversation', id: sessionId };
+    const label = conversation.isJournal ? '整理日记对话' : '阅读对话';
+    const header = conversation.isJournal
+      ? `<div class="modal-head"><span class="muted" style="font-weight:600">${label}</span><button type="button" class="icon-button" data-action="detail-back" aria-label="关闭整理对话">${icon('close')}</button></div>`
+      : modalHead(label);
+    openModal(`${header}<h2 class="detail-title">${esc(conversation.title)}</h2>${conversation.isDemo ? '<div class="muted">演示对话</div>' : ''}${fullChatTranscript(conversation.messages)}`);
+  }
+  global.showReadingConversation = showReadingConversation;
+
+  const journalSourcesState = new Map();
+
+  function placeJournalSources(body, section, id) {
+    const state = journalSourcesState.get(id) || { open: !matchMedia('(max-width: 680px)').matches, scroll: 0 };
+    journalSourcesState.set(id, state);
+    const layout = document.createElement('div');
+    layout.className = 'journal-detail-layout';
+    const sidebar = document.createElement('details');
+    sidebar.className = 'journal-notes-sidebar';
+    sidebar.open = state.open;
+    sidebar.innerHTML = '<summary><span>关联随记</span></summary>';
+    sidebar.querySelector('summary').insertAdjacentHTML('beforeend', icon('right'));
+    section.querySelector('h3')?.remove();
+    section.classList.add('journal-notes-list');
+    section.setAttribute('aria-label', '关联随记列表');
+    section.tabIndex = 0;
+    sidebar.append(section);
+    body.before(layout);
+    layout.append(sidebar, body);
+    section.scrollTop = state.scroll;
+    sidebar.addEventListener('toggle', () => {
+      state.open = sidebar.open;
+      if (sidebar.open) section.scrollTop = state.scroll;
+    });
+    section.addEventListener('scroll', () => {
+      if (sidebar.open) state.scroll = section.scrollTop;
+    });
+  }
+
+  global.showDetail = function showJournalDetail(kind, id, push = true) {
+    originalShowDetail(kind, id, push);
+    if (kind === 'note') {
+      const note = data.notes.find(item => item.id === id);
+      const detail = note && noteReadingDetail(note);
+      const body = $('overlay').querySelector('.modal-body');
+      if (!detail || !body) return;
+      const comment = body.querySelector('.detail-text');
+      if (detail.kind === 'conversation') {
+        if (note.id.startsWith('conversation-')) body.querySelector('[data-action="delete"]')?.remove();
+        const section = document.createElement('section');
+        section.className = 'detail-section';
+        section.innerHTML = `<h3>阅读聊天</h3>${collapsedChatList(detail.messages)}`;
+        comment?.replaceWith(section);
+      }
+      const card = body.querySelector('.article-source');
+      const article = source(note);
+      const anchor = detail.anchor;
+      if (card && article?.platform === 'zhihu' && anchor?.text) {
+        card.querySelector('small').textContent = (anchor.scope === 'summary' ? '摘要摘句' : '原文摘句') + ' · ' + anchor.text;
+        card.removeAttribute('data-detail');
+        card.onclick = () => openReferencedZhihuArticle(article, anchor);
+      }
+      return;
+    }
+    if (kind !== 'journal') return;
+    const journal = data.journals.find((item) => item.id === id);
+    const body = $('overlay').querySelector('.modal-body');
+    if (!journal || !body) return;
+    const refs = conversationSourceRefs(journal?.sourceRefs).filter((ref) =>
+      ref.type === 'journal-conversation' || !journal.sources.includes('conversation-' + encodeURIComponent(ref.sessionId)));
+    const section = body?.querySelector('.journal-source-section');
+    if (!section) return;
+    const readingRefs = refs.filter((ref) => ref.type === 'conversation');
+    const journalRefs = refs.filter((ref) => ref.type === 'journal-conversation');
+    if (readingRefs.length) section.querySelector('.journal-sources-empty')?.remove();
+    const row = (ref) => {
+      const conversation = resolveConversation(ref, journal.title);
+      if (conversation.isJournal) {
+        return `<button class="item" type="button" data-action="open-reading-conversation" data-session-id="${esc(ref.sessionId)}"><span class="tile note">${icon('note')}</span><span class="item-body"><span class="meta">日记整理对话 · ${conversation.messages.length} 条消息</span><span class="item-title" style="display:block">${esc(conversation.title)}</span></span><span class="chevron">${icon('right')}</span></button>`;
+      }
+      return `<button class="item" type="button" data-action="open-reading-conversation" data-session-id="${esc(ref.sessionId)}"><span class="item-body"><span class="meta">对话 · ${conversation.messages.length} 条消息${conversation.isDemo ? ' · 演示' : ''}</span><span class="item-title">${esc(conversation.title)}</span><span class="item-desc">${esc(conversationPreview(conversation))}</span></span>${icon('right')}</button>`;
+    };
+    section.insertAdjacentHTML('beforeend', readingRefs.map(row).join(''));
+    if (journalRefs.length) {
+      section.insertAdjacentHTML('afterend', `<section class="detail-section"><h3>日记整理对话</h3>${journalRefs.map(row).join('')}</section>`);
+    }
+    placeJournalSources(body, section, id);
+  };
+
+  const journalChatSend = send;
+  send = function sendJournalTurn() {
+    const text = $('message')?.value.trim() || '';
+    if (work?.draft && /第[0-9一二三四五六七八九十]+段|删掉|加一句|保留我的原话|随意一点|不是我想表达|不要写进日记|排除|更短|改得|重写/.test(text)) {
+      editJournalDraft(text);
+      return;
+    }
+    journalChatSend();
+  };
+
+  async function editJournalDraft(text) {
+    const input = $('message');
+    if (input) input.value = '';
+    work.messageText = '';
+    work.messages.push({ id: `journal-${work.sessionId}-${uid()}`, role: 'user', text });
+    renderWork();
+    try {
+      const response = await fetch('/api/journal/edit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: work.draft, title: work.title || '', instruction: text,
+          journal_id: work.editorEntry && work.editorEntry !== 'draft' ? work.editorEntry : `draft-${work.sessionId}`,
+          notes: selectedNotes().map((note) => ({ id: note.id, text: note.original_text || note.text })),
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.message || '这次没改成');
+      if (result?.changed && result.body) {
+        work.draft = result.body;
+        if (result.title) work.title = result.title;
+        work.dirty = true;
+      }
+      work.messages.push({ role: 'assistant', text: result?.message || '草稿没有改动。', status: 'complete' });
+    } catch (error) {
+      work.messages.push({ role: 'assistant', text: error.message || '这次没改成', status: 'complete' });
+    }
+    renderWork();
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="open-reading-conversation"]');
+    if (button) showReadingConversation(button.dataset.sessionId);
+  });
+
+  loadReadingConversations().then((items) => {
+    readingConversations = items;
+    readingConversationsError = '';
+    if (view === 'work') renderWork();
+  }).catch((error) => {
+    readingConversationsError = error.message;
+    if (view === 'work') renderWork();
+  });
+})(window);

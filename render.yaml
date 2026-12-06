@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: samepage
+    runtime: python
+    plan: starter
+    autoDeployTrigger: off
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/start.py
+    healthCheckPath: /health
+    disk:
+      name: samepage-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_PATH
+        value: /var/data/samepage.sqlite3
+      - key: APP_SESSION_SECRET
+        generateValue: true
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: ZHIHU_ACCESS_SECRET
+        sync: false
